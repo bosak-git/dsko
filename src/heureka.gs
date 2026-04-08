@@ -22,6 +22,7 @@ var HEUREKA_API_URL = 'https://api.heureka.group/v1/reports/conversions';
  * Hlavní funkce - stáhne data ze všech Heureka zdrojů
  */
 function fetchAllHeurekaData() {
+  // Arukereso používá PP API (arukereso.gs) - NE Heureka Group API
   var sources = [
     {
       name: 'Heureka CZ',
@@ -32,11 +33,6 @@ function fetchAllHeurekaData() {
       name: 'Heureka SK',
       apiKeyProp: 'HEUREKA_SK_API_KEY',
       sheetName: CONFIG.SHEETS.HEUREKA_SK
-    },
-    {
-      name: 'Arukereso',
-      apiKeyProp: 'ARUKERESO_API_KEY',
-      sheetName: CONFIG.SHEETS.ARUKERESO
     }
   ];
 

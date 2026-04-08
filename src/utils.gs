@@ -12,6 +12,24 @@
  * @param {string} to   - cílová měna (např. 'CZK')
  * @returns {number} kurz, nebo 0 při chybě
  */
+/**
+ * Zjistí veřejnou IP adresu Apps Script serveru.
+ * Spusť jednou ručně a výslednou IP zadej do Arukereso admin → Nastavení API → IP adresa.
+ * POZN: IP se může čas od času změnit (Google Cloud dynamické IP).
+ */
+function getMyIP() {
+  try {
+    var response = UrlFetchApp.fetch('https://api.ipify.org?format=json', { muteHttpExceptions: true });
+    var ip = JSON.parse(response.getContentText()).ip;
+    Logger.log('Apps Script IP adresa: ' + ip);
+    logToSheet('System', 'Apps Script IP: ' + ip + ' → přidej do Arukereso admin whitelist', 'INFO');
+    return ip;
+  } catch (e) {
+    Logger.log('Chyba zjišťování IP: ' + e.message);
+    return null;
+  }
+}
+
 var _rateCache = {};
 
 function getCurrencyRate(from, to) {
