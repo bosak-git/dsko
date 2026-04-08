@@ -112,8 +112,11 @@ function buildSouhrnReport() {
     logToSheet('Souhrn', 'Žádná data pro souhrnný report.', 'WARN');
   }
 
-  // Sestav i týdenní pivot
+  // Sestav týdenní pivot
   buildWeeklyPivot(ss, souhrnRows);
+
+  // Sestav měsíční souhrn
+  buildMonthlySouhrn(ss, souhrnRows);
 }
 
 /**
@@ -198,6 +201,106 @@ function buildWeeklyPivot(ss, souhrnRows) {
   for (var c = 1; c <= pivotHeaders.length; c++) {
     weeklySheet.autoResizeColumn(c);
   }
+}
+
+/**
+ * Sestaví měsíční souhrn - agregace dat podle měsíce a srovnávače.
+ *
+ * Sheet "Mesicni souhrn":
+ * Mesic | Srovnavac | Naklady | Kliky | Objednavky | Trzby | PNO | Konverze
+ *
+ * Jeden řádek = jeden měsíc + jeden srovnávač.
+ * Slouží jako primární datový zdroj pro Looker Studio (13 měsíců zpět).
+ *
+ * @param {Spreadsheet} ss
+ * @param {Array} souhrnRows - řádky ze souhrnného listu (denní data)
+ */
+function buildMonthlySouhrn(ss, souhrnRows) {
+  var monthlyData = {};
+
+  for (var i = 0; i < souhrnRows.length; i++) {
+    var row = souhrnRows[i];
+    var dateStr = String(row[0]); // YYYY-MM-DD
+    var srovnavac = String(row[2]);
+
+    // Měsíc jako první den měsíce YYYY-MM-01 → Looker Studio ho rozpozná jako datum
+    // a umí formátovat jako "březen 2025", "April 2025" atd. dle locale
+    var mesic = getMonthStart(dateStr);
+    var key = mesic + '|' + srovnavac;
+
+    if (!monthlyData[key]) {
+      monthlyData[key] = {
+        mesic: mesic,
+        srovnavac: srovnavac,
+        naklady: 0,
+        kliky: 0,
+        objednavky: 0,
+        trzby: 0,
+        konverze: 0
+      };
+    }
+
+    monthlyData[key].naklady     += parseNum(row[3]);
+    monthlyData[key].kliky       += parseNum(row[4]);
+    monthlyData[key].objednavky  += parseNum(row[5]);
+    monthlyData[key].trzby       += parseNum(row[6]);
+    monthlyData[key].konverze    += parseNum(row[8]);
+  }
+
+  // Seřaď: nejdřív podle měsíce, pak podle srovnávače
+  var monthlyRows = [];
+  for (var key in monthlyData) {
+    var m = monthlyData[key];
+    var pno = m.trzby > 0 ? Math.round((m.naklady / m.trzby) * 10000) / 100 : 0;
+    monthlyRows.push([
+      m.mesic,
+      m.srovnavac,
+      Math.round(m.naklady * 100) / 100,
+      m.kliky,
+      m.objednavky,
+      Math.round(m.trzby * 100) / 100,
+      pno,
+      m.konverze
+    ]);
+  }
+
+  monthlyRows.sort(function(a, b) {
+    if (a[0] < b[0]) return -1;
+    if (a[0] > b[0]) return 1;
+    return a[1].localeCompare(b[1]);
+  });
+
+  // Zapiš do sheetu
+  var headers = ['Mesic', 'Srovnavac', 'Naklady', 'Kliky', 'Objednavky', 'Trzby', 'PNO', 'Konverze'];
+  var sheet = ss.getSheetByName(CONFIG.SHEETS.MESICNI_SOUHRN);
+  if (!sheet) {
+    sheet = ss.insertSheet(CONFIG.SHEETS.MESICNI_SOUHRN);
+    var hRange = sheet.getRange(1, 1, 1, headers.length);
+    hRange.setValues([headers]);
+    hRange.setFontWeight('bold');
+    hRange.setBackground('#F57C00');
+    hRange.setFontColor('#FFFFFF');
+    sheet.setFrozenRows(1);
+  } else {
+    if (sheet.getLastRow() > 1) {
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).clearContent();
+    }
+  }
+
+  if (monthlyRows.length > 0) {
+    sheet.getRange(2, 1, monthlyRows.length, headers.length).setValues(monthlyRows);
+
+    // Formátování čísel
+    sheet.getRange(2, 3, monthlyRows.length, 1).setNumberFormat('#,##0.00'); // Naklady
+    sheet.getRange(2, 6, monthlyRows.length, 1).setNumberFormat('#,##0.00'); // Trzby
+    sheet.getRange(2, 7, monthlyRows.length, 1).setNumberFormat('#,##0.00'); // PNO
+
+    for (var c = 1; c <= headers.length; c++) {
+      sheet.autoResizeColumn(c);
+    }
+  }
+
+  logToSheet('Souhrn', 'Měsíční souhrn sestaven: ' + monthlyRows.length + ' řádků.', 'OK');
 }
 
 /**

@@ -18,16 +18,30 @@
  * POZN: IP se může čas od času změnit (Google Cloud dynamické IP).
  */
 function getMyIP() {
-  try {
-    var response = UrlFetchApp.fetch('https://api.ipify.org?format=json', { muteHttpExceptions: true });
-    var ip = JSON.parse(response.getContentText()).ip;
-    Logger.log('Apps Script IP adresa: ' + ip);
-    logToSheet('System', 'Apps Script IP: ' + ip + ' → přidej do Arukereso admin whitelist', 'INFO');
-    return ip;
-  } catch (e) {
-    Logger.log('Chyba zjišťování IP: ' + e.message);
-    return null;
+  // Zkouší více služeb pro ověření IP
+  var services = [
+    'https://api.ipify.org?format=json',
+    'https://api4.my-ip.io/ip.json',
+    'https://ipinfo.io/json'
+  ];
+
+  for (var i = 0; i < services.length; i++) {
+    try {
+      var response = UrlFetchApp.fetch(services[i], { muteHttpExceptions: true });
+      if (response.getResponseCode() === 200) {
+        var data = JSON.parse(response.getContentText());
+        var ip = data.ip || data.query || '';
+        if (ip) {
+          Logger.log('Apps Script IP (' + services[i] + '): ' + ip);
+          logToSheet('System', 'Apps Script IP: ' + ip + ' → přidej do Arukereso admin whitelist', 'INFO');
+          return ip;
+        }
+      }
+    } catch (e) {
+      Logger.log('IP check failed (' + services[i] + '): ' + e.message);
+    }
   }
+  return null;
 }
 
 var _rateCache = {};
@@ -71,6 +85,25 @@ function getYesterday() {
   var d = new Date();
   d.setDate(d.getDate() - 1);
   return d;
+}
+
+/**
+ * Vrátí první den měsíce před 13 měsíci (pro historický import)
+ * Např. pokud je duben 2026 → vrátí 2025-03-01
+ */
+function get13MonthsAgo() {
+  var d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - 13);
+  return formatDate(d);
+}
+
+/**
+ * Vrátí YYYY-MM-01 z datového stringu YYYY-MM-DD nebo YYYY-MM
+ * Používá se pro měsíční agregaci – Looker Studio rozpozná jako datum
+ */
+function getMonthStart(dateStr) {
+  return String(dateStr).substring(0, 7) + '-01';
 }
 
 /**

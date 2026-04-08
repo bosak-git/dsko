@@ -16,6 +16,7 @@ var CONFIG = {
     FAVI_CZ: 'FAVI CZ',
     FAVI_SK: 'FAVI SK',
     SOUHRN: 'Souhrn',
+    MESICNI_SOUHRN: 'Mesicni souhrn',
     LOG: 'Log'
   },
 

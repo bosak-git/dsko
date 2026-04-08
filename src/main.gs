@@ -175,6 +175,7 @@ function initializeSpreadsheet() {
     { name: CONFIG.SHEETS.FAVI_CZ, headers: CONFIG.HEADERS },
     { name: CONFIG.SHEETS.FAVI_SK, headers: CONFIG.HEADERS },
     { name: CONFIG.SHEETS.SOUHRN, headers: CONFIG.SOUHRN_HEADERS },
+    { name: CONFIG.SHEETS.MESICNI_SOUHRN, headers: ['Mesic', 'Srovnavac', 'Naklady', 'Kliky', 'Objednavky', 'Trzby', 'PNO', 'Konverze'] },
     { name: CONFIG.SHEETS.LOG, headers: ['Timestamp', 'Zdroj', 'Zprava', 'Status'] }
   ];
 
