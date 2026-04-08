@@ -141,14 +141,21 @@ function fetchArukeseroViaExport(apiKey, dateFrom, dateTo) {
  *   Headers: Api-Key: {klíč}
  *   Response: {
  *     "Code": 0,
+ *     "Hash": "response_hash",
  *     "Result": [
- *       { "Hash": "abc", "Status": "ready"|"pending"|"processing", "DateFrom": "...", "DateTill": "..." }
+ *       { "QueuedTime": "2019-02-18 08:00:00", "From": "2019-02-01", "To": "2019-02-10",
+ *         "Hash": "download_hash", "DataSource": "AKONLY" }
  *     ]
  *   }
  *
- * @returns {boolean} true pokud export je připraven
+ * DŮLEŽITÉ: Neexistuje pole "Status". Export je připraven tehdy,
+ * když se jeho Hash OBJEVÍ v poli Result. Pokud tam není → ještě se zpracovává.
+ *
+ * downloadHash = hodnota z Result pole GenerateExport response
+ *
+ * @returns {boolean} true pokud hash se objevil v ListExport (= soubor je připraven)
  */
-function waitForExportReady(apiKey, hash) {
+function waitForExportReady(apiKey, downloadHash) {
   var listUrl = ARUKERESO_API_BASE + '/Stat/ListExport';
 
   for (var attempt = 1; attempt <= ARUKERESO_MAX_POLL_ATTEMPTS; attempt++) {
@@ -172,21 +179,15 @@ function waitForExportReady(apiKey, hash) {
 
       var exports = data.Result || [];
       for (var i = 0; i < exports.length; i++) {
-        if (exports[i].Hash === hash) {
-          var status = (exports[i].Status || '').toLowerCase();
-          logToSheet('Arukereso', 'Export status (pokus ' + attempt + '): ' + status, 'INFO');
-
-          if (status === 'ready' || status === 'done' || status === 'finished') {
-            return true;
-          }
-          if (status === 'error' || status === 'failed') {
-            logToSheet('Arukereso', 'Export selhal na serveru Arukereso.', 'ERROR');
-            return false;
-          }
-          // pending/processing → čekej dál
-          break;
+        // Hash se rovná → soubor je připraven ke stažení
+        if (exports[i].Hash === downloadHash) {
+          logToSheet('Arukereso', 'Export připraven (pokus ' + attempt + '). From: ' +
+            exports[i].From + ', To: ' + exports[i].To, 'INFO');
+          return true;
         }
       }
+
+      logToSheet('Arukereso', 'Export se zpracovává, pokus ' + attempt + '/' + ARUKERESO_MAX_POLL_ATTEMPTS + '...', 'INFO');
     } catch (e) {
       logToSheet('Arukereso', 'ListExport parse error: ' + e.message, 'WARN');
     }
@@ -199,13 +200,16 @@ function waitForExportReady(apiKey, hash) {
  * Stáhne hotový export.
  *
  * Endpoint Download:
- *   GET /Stat/Download?Hash={hash}
+ *   GET /Stat/Download?Hash={downloadHash}
  *   Headers: Api-Key: {klíč}
- *   Response: { "Code": 0, "Result": "CSV_DATA_STRING" }
- *             nebo přímo CSV v body
+ *
+ * Úspěšná response: přímo obsah CSV souboru (ne JSON obal)
+ * Chybová response: JSON { "Code": 1150, "Message": "Invalid hash code.", ... }
+ *
+ * downloadHash = hodnota z Result pole GenerateExport (= Hash v ListExport)
  */
-function downloadArukeseroExport(apiKey, hash, fallbackDate) {
-  var dlUrl = ARUKERESO_API_BASE + '/Stat/Download?Hash=' + hash;
+function downloadArukeseroExport(apiKey, downloadHash, fallbackDate) {
+  var dlUrl = ARUKERESO_API_BASE + '/Stat/Download?Hash=' + downloadHash;
 
   var response = fetchUrl(dlUrl, {
     'headers': { 'Api-Key': apiKey }
@@ -216,27 +220,26 @@ function downloadArukeseroExport(apiKey, hash, fallbackDate) {
     return [];
   }
 
-  // Response může být JSON s CSV uvnitř, nebo přímo CSV
-  var csvString = '';
+  var body = response.data;
+
+  // Pokud je to JSON → chyba (úspěšná response je přímo CSV)
   try {
-    var jsonData = JSON.parse(response.data);
-    if (jsonData.Code === 0 && jsonData.Result) {
-      csvString = jsonData.Result;
-    } else if (jsonData.Code !== 0) {
-      logToSheet('Arukereso', 'Download error: ' + (jsonData.Message || 'Code ' + jsonData.Code), 'ERROR');
+    var jsonData = JSON.parse(body);
+    if (jsonData.Code !== undefined && jsonData.Code !== 0) {
+      logToSheet('Arukereso', 'Download error Code ' + jsonData.Code + ': ' + (jsonData.Message || ''), 'ERROR');
       return [];
     }
   } catch (e) {
-    // Response není JSON → je to přímo CSV
-    csvString = response.data;
+    // Není JSON → je to CSV, pokračujeme
   }
 
-  if (!csvString || csvString.trim().length === 0) {
-    logToSheet('Arukereso', 'Download: prázdná odpověď.', 'WARN');
+  if (!body || body.trim().length === 0) {
+    logToSheet('Arukereso', 'Download: prázdný soubor.', 'WARN');
     return [];
   }
 
-  return parseArukeseroCSV(csvString, fallbackDate);
+  logToSheet('Arukereso', 'CSV stažen (' + body.length + ' znaků).', 'INFO');
+  return parseArukeseroCSV(body, fallbackDate);
 }
 
 // ============================================================
