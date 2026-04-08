@@ -132,6 +132,19 @@ function fetchHeurekaDay(apiKey, dateStr, sourceName) {
 function parseHeurekaApiResponse(jsonString, dateStr, sourceName) {
   var rows = [];
 
+  // Heureka SK posílá náklady a tržby v EUR → převedeme na CZK
+  var eurCzkRate = 0;
+  if (sourceName === 'Heureka SK') {
+    eurCzkRate = getCurrencyRate('EUR', 'CZK');
+    if (eurCzkRate === 0) {
+      // Záložní pevný kurz - aktualizuj ručně pokud Frankfurter nefunguje
+      eurCzkRate = 25.20;
+      logToSheet(sourceName, 'WARN: Live kurz EUR/CZK nedostupný, používám záložní ' + eurCzkRate, 'WARN');
+    } else {
+      logToSheet(sourceName, 'Kurz EUR/CZK: ' + eurCzkRate, 'INFO');
+    }
+  }
+
   try {
     var data = JSON.parse(jsonString);
     var conversions = data.conversions || data.data || data.items || [];
@@ -164,9 +177,6 @@ function parseHeurekaApiResponse(jsonString, dateStr, sourceName) {
       var costsNoVat = item.costs_without_vat || {};
       var cost = parseNum(costsVat.total || costsNoVat.total || item.cost || item.costs || 0);
 
-      // CPC (průměrná cena za klik)
-      var cpc = clicks > 0 ? Math.round((cost / clicks) * 100) / 100 : 0;
-
       // Objednávky
       var ordersObj = item.orders || {};
       var orders = parseNum(ordersObj.total || item.total_orders || 0);
@@ -174,6 +184,15 @@ function parseHeurekaApiResponse(jsonString, dateStr, sourceName) {
       // Tržby
       var revenueObj = item.revenue || {};
       var revenue = parseNum(revenueObj.total || item.total_revenue || 0);
+
+      // EUR → CZK konverze pro Heureka SK
+      if (eurCzkRate > 0) {
+        cost = Math.round(cost * eurCzkRate * 100) / 100;
+        revenue = Math.round(revenue * eurCzkRate * 100) / 100;
+      }
+
+      // CPC (průměrná cena za klik) - počítáme až po konverzi
+      var cpc = clicks > 0 ? Math.round((cost / clicks) * 100) / 100 : 0;
 
       // PNO (poměr nákladů na obrat)
       var pno = revenue > 0 ? Math.round((cost / revenue) * 10000) / 100 : 0;

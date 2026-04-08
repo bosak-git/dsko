@@ -3,6 +3,43 @@
  */
 
 /**
+ * Získá aktuální směnný kurz přes Frankfurter API (ECB data, zdarma, bez API klíče)
+ * Kurz se cachuje po dobu běhu skriptu (globální proměnná).
+ *
+ * Příklad: getCurrencyRate('EUR', 'CZK') → 25.15
+ *
+ * @param {string} from - zdrojová měna (např. 'EUR')
+ * @param {string} to   - cílová měna (např. 'CZK')
+ * @returns {number} kurz, nebo 0 při chybě
+ */
+var _rateCache = {};
+
+function getCurrencyRate(from, to) {
+  var cacheKey = from + '_' + to;
+  if (_rateCache[cacheKey]) return _rateCache[cacheKey];
+
+  try {
+    var url = 'https://api.frankfurter.app/latest?from=' + from + '&to=' + to;
+    var response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+
+    if (response.getResponseCode() === 200) {
+      var data = JSON.parse(response.getContentText());
+      var rate = data.rates && data.rates[to] ? data.rates[to] : 0;
+      if (rate > 0) {
+        _rateCache[cacheKey] = rate;
+        Logger.log('Kurz ' + from + '/' + to + ': ' + rate + ' (ECB ' + data.date + ')');
+        return rate;
+      }
+    }
+  } catch (e) {
+    Logger.log('getCurrencyRate chyba: ' + e.message);
+  }
+
+  Logger.log('WARN: Nepodařilo se získat kurz ' + from + '/' + to + '. Používám záložní hodnotu.');
+  return 0;
+}
+
+/**
  * Vrátí datum ve formátu YYYY-MM-DD
  */
 function formatDate(date) {

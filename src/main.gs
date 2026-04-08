@@ -16,28 +16,36 @@ function dailyImport() {
 
   var startTime = new Date();
 
-  // 1. Stáhni data z Heureka CZ, SK, Arukereso
+  // 1. Stáhni data z Heureka CZ a SK (Heureka Group API)
   try {
     fetchAllHeurekaData();
   } catch (e) {
     logToSheet('System', 'Heureka import selhal: ' + e.message, 'ERROR');
   }
 
-  // 2. Stáhni data ze Zboží.cz
+  // 2. Stáhni data z Arukereso přes PP API (detailní per-produkt data)
+  //    Pokud PP API selže (IP whitelist), data jsou k dispozici z fetchAllHeurekaData()
+  try {
+    fetchArukeresoPPData();
+  } catch (e) {
+    logToSheet('System', 'Arukereso PP API import selhal: ' + e.message, 'ERROR');
+  }
+
+  // 3. Stáhni data ze Zboží.cz (Sklik Fenix API)
   try {
     fetchZboziData();
   } catch (e) {
     logToSheet('System', 'Zbozi.cz import selhal: ' + e.message, 'ERROR');
   }
 
-  // 3. Stáhni data z FAVI CZ a SK
+  // 4. Stáhni data z FAVI CZ a SK
   try {
     fetchAllFaviData();
   } catch (e) {
     logToSheet('System', 'FAVI import selhal: ' + e.message, 'ERROR');
   }
 
-  // 4. Sestav souhrnný report
+  // 5. Sestav souhrnný report
   try {
     buildSouhrnReport();
   } catch (e) {
@@ -57,6 +65,11 @@ function dailyImport() {
  */
 function manualImportHeureka() {
   fetchAllHeurekaData();
+  buildSouhrnReport();
+}
+
+function manualImportArukereso() {
+  fetchArukeresoPPData();
   buildSouhrnReport();
 }
 
@@ -169,10 +182,11 @@ function initializeSpreadsheet() {
     getOrCreateSheet(ss, sheets[i].name, sheets[i].headers);
   }
 
-  // Vytvoř import sheety pro FAVI
+  // Vytvoř import sheety pro FAVI a Arukereso
   getOrCreateSheet(ss, 'FAVI CZ_import', ['Instrukce: Vlož sem CSV data z FAVI CZ admin']);
   getOrCreateSheet(ss, 'FAVI SK_import', ['Instrukce: Vlož sem CSV data z FAVI SK admin']);
   getOrCreateSheet(ss, 'Zbozi_import', ['Instrukce: Vlož sem CSV data ze Zboží.cz admin']);
+  getOrCreateSheet(ss, 'Arukereso_import', ['Instrukce: Vlož sem CSV data z Arukereso admin']);
 
   Logger.log('Spreadsheet inicializován úspěšně.');
   logToSheet('System', 'Spreadsheet inicializován.', 'OK');
@@ -188,7 +202,8 @@ function onOpen() {
   ui.createMenu('DSKO Import')
     .addItem('Denní import (vše)', 'dailyImport')
     .addSeparator()
-    .addItem('Import Heureka CZ/SK/Arukereso', 'manualImportHeureka')
+    .addItem('Import Heureka CZ/SK', 'manualImportHeureka')
+    .addItem('Import Arukereso (PP API)', 'manualImportArukereso')
     .addItem('Import Zbozi.cz', 'manualImportZbozi')
     .addItem('Import FAVI CZ/SK', 'manualImportFavi')
     .addSeparator()
