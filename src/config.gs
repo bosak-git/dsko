@@ -83,9 +83,11 @@ function setupProperties() {
     // Arukereso - API klíč z admin panelu Arukereso
     'ARUKERESO_API_KEY': 'ZADEJ_API_KLIC_ARUKERESO',
 
-    // Zbozi.cz (Sklik API)
-    'ZBOZI_SHOP_ID': 'ZADEJ_SHOP_ID',
-    'ZBOZI_API_KEY': 'ZADEJ_API_KLIC_ZBOZI',
+    // Zbozi.cz (Sklik Fenix API)
+    // ZBOZI_API_KEY = Refresh Token (API klíč z Sklik → Nastavení → Správa klíčů API Fénix)
+    // ZBOZI_SHOP_ID = premiseId (zjistíš přes funkci listZboziShops() nebo v URL Sklik admin)
+    'ZBOZI_SHOP_ID': 'ZADEJ_PREMISE_ID',
+    'ZBOZI_API_KEY': 'ZADEJ_FENIX_REFRESH_TOKEN',
 
     // FAVI - login údaje (pro budoucí scraping, zatím CSV)
     'FAVI_CZ_EMAIL': '',
