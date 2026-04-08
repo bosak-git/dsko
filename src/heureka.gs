@@ -273,16 +273,18 @@ function fetchHeurekaDateRange(apiKeyProp, sourceName, startDate, endDate) {
 /**
  * Pomocné funkce pro historický import - spustit ručně
  */
+/**
+ * Historický import Heureka CZ
+ * Uprav startDate podle toho odkdy chceš data (Heureka API typicky 90 dní zpět)
+ */
 function importHistoryHeurekaCZ() {
-  fetchHeurekaDateRange('HEUREKA_CZ_API_KEY', 'Heureka CZ', '2026-03-01', '2026-04-06');
+  var yesterday = formatDate(getYesterday());
+  fetchHeurekaDateRange('HEUREKA_CZ_API_KEY', 'Heureka CZ', '2026-01-01', yesterday);
 }
 
 function importHistoryHeurekaSK() {
-  fetchHeurekaDateRange('HEUREKA_SK_API_KEY', 'Heureka SK', '2026-03-01', '2026-04-06');
-}
-
-function importHistoryArukereso() {
-  fetchHeurekaDateRange('ARUKERESO_API_KEY', 'Arukereso', '2026-03-01', '2026-04-06');
+  var yesterday = formatDate(getYesterday());
+  fetchHeurekaDateRange('HEUREKA_SK_API_KEY', 'Heureka SK', '2026-01-01', yesterday);
 }
 
 /**
