@@ -183,7 +183,9 @@ function initializeSpreadsheet() {
     getOrCreateSheet(ss, sheets[i].name, sheets[i].headers);
   }
 
-  // Vytvoř import sheety pro FAVI a Arukereso
+  // Vytvoř import sheety
+  getOrCreateSheet(ss, 'Heureka CZ_import', ['Instrukce: Vlož sem CSV data z Heureka CZ (sluzby.heureka.cz → Statistiky → Stáhnout report)']);
+  getOrCreateSheet(ss, 'Heureka SK_import', ['Instrukce: Vlož sem CSV data z Heureka SK (sluzby.heureka.sk → Statistiky → Stáhnout report)']);
   getOrCreateSheet(ss, 'FAVI CZ_import', ['Instrukce: Vlož sem CSV data z FAVI CZ admin']);
   getOrCreateSheet(ss, 'FAVI SK_import', ['Instrukce: Vlož sem CSV data z FAVI SK admin']);
   getOrCreateSheet(ss, 'Zbozi_import', ['Instrukce: Vlož sem CSV data ze Zboží.cz admin']);
