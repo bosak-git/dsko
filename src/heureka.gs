@@ -319,7 +319,26 @@ function importHeurekaCSV(sourceName, importSheetName, targetSheetName) {
     return;
   }
 
-  var headers = data[0].map(function(h) { return String(h).toLowerCase().trim(); });
+  // Najdi řádek s CSV hlavičkami - hledáme řádek kde první buňka je "date" nebo "datum"
+  // (CSV může být vložen pod instrukční text)
+  var headerRowIndex = -1;
+  for (var r = 0; r < data.length; r++) {
+    var firstCell = String(data[r][0]).toLowerCase().trim();
+    if (firstCell === 'date' || firstCell === 'datum' || firstCell === 'den') {
+      headerRowIndex = r;
+      break;
+    }
+  }
+
+  if (headerRowIndex === -1) {
+    logToSheet(sourceName, 'Nenalezena CSV hlavička (řádek začínající "date"/"datum"). ' +
+      'Zkontroluj že CSV je správně vloženo do sheetu.', 'ERROR');
+    return;
+  }
+
+  logToSheet(sourceName, 'Hlavička CSV nalezena na řádku ' + (headerRowIndex + 1), 'INFO');
+
+  var headers = data[headerRowIndex].map(function(h) { return String(h).toLowerCase().trim(); });
   var colMap = mapCSVColumns(headers);
   var rows = [];
 
